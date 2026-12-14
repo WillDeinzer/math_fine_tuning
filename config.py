@@ -42,9 +42,9 @@ class SFTLoraConfig(LoraHParams):
 
 
 class GRPOLoraConfig(LoraHParams):
-    r: Optional[int] = None  # FILL IN
-    lora_alpha: Optional[int] = None  # FILL IN
-    lora_dropout: Optional[float] = None  # FILL IN
+    r: Optional[int] = 32  
+    lora_alpha: Optional[int] = 32
+    lora_dropout: Optional[float] = 0.0
 
 
 class TrainingArgumentsConfig(BaseModel):
@@ -101,22 +101,42 @@ class SFTTrainingConfig(TrainingArgumentsConfig):
 
 
 class GRPOTrainingConfig(TrainingArgumentsConfig):
+    num_train_epochs: int = 1               
+    learning_rate: float = 1e-5             
+    optim: str = "adamw_torch_fused"       
+    weight_decay: float = 0.01              
+    max_grad_norm: float = 1.0             
+    lr_scheduler_type: str = "cosine"       
+    warmup_steps: float = 0.0               
+    per_device_train_batch_size: int = 8   
+    per_device_eval_batch_size: int = 8     
+    gradient_accumulation_steps: int = 4    
+    gradient_checkpointing: bool = True    
     fp16: bool = False
     bf16: bool = True
+    logging_steps: int = 5
+    run_name: str = "grpo_lora_r32_v1"
+
+    # Checkpoint every save_steps so a run that hits the 16h Slurm limit can resume (--resume_from_checkpoint)
+    save_strategy: str = "steps"
+    save_steps: int = 200
+    save_total_limit: int = 3  # keep only the newest 3 checkpoints on disk
+    save_only_model: bool = False  # resuming needs the optimizer, scheduler and RNG state too
 
     # GRPO-only (all FILL IN)
-    num_generations: Optional[int] = None  # completions sampled per prompt (the "group")
-    max_completion_length: Optional[int] = None  # max tokens per generated completion
-    temperature: Optional[float] = None  # sampling temperature for generation
-    beta: Optional[float] = None  # KL penalty toward the starting model (0 = no KL term)
-    loss_type: Optional[str] = None  # which GRPO loss variant, e.g. "grpo", "dapo", "dr_grpo"
-    epsilon: Optional[float] = None  # clipping range for the policy ratio
-    num_iterations: Optional[int] = None  # optimizer passes per batch of generations
-    scale_rewards: Optional[str] = None  # how advantages are normalized: "group", "batch", or "none"
-    reward_weights: Optional[list[float]] = None  # one weight per reward function; None = all equal
-    use_vllm: Optional[bool] = None  # generate with vLLM instead of HF generate
-    vllm_mode: Optional[str] = None  # "colocate" = vLLM shares the training GPU
-    vllm_gpu_memory_utilization: Optional[float] = None  # fraction of GPU memory vLLM may take
-    log_completions: Optional[bool] = None  # print sample completions during training
+    num_generations: Optional[int] = 8
+    max_completion_length: Optional[int] = 1024
+    mask_truncated_completions: bool = True
+    temperature: Optional[float] = 1.0
+    beta: Optional[float] = 0.0
+    loss_type: Optional[str] = "dapo"
+    epsilon: Optional[float] = 0.2
+    num_iterations: Optional[int] = 1
+    scale_rewards: Optional[str] = "group"
+    reward_weights: Optional[list[float]] = [1.0, 0.1]  # [correctness, format]: format is a small nudge, not equal credit
+    use_vllm: Optional[bool] = True
+    vllm_mode: Optional[str] = "colocate"  # "colocate" = vLLM shares the training GPU
+    vllm_gpu_memory_utilization: Optional[float] = 0.3
+    log_completions: Optional[bool] = True
 
     ALLOWED_NONE: ClassVar[tuple] = ("reward_weights",)

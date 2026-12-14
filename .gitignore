@@ -227,3 +227,6 @@ sft_checkpoints/
 results/
 wandb/
 slurm/logs/
+grpo_checkpoints/
+*.zip
+shared_models/
