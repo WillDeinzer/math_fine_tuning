@@ -18,6 +18,8 @@ def parse_args():
     p.add_argument("--output_dir", default="./grpo_checkpoints")
     p.add_argument("--init_model", default=None, help="Path to an SFT checkpoint (LoRA adapter) to start from. Omit to start from the base model.")
     p.add_argument("--run_name", default=None, help="wandb run name (default: grpo_base or grpo_from_sft)")
+    p.add_argument("--resume_from_checkpoint", default=None,
+                   help="checkpoint-N folder to resume from, or 'latest' for the newest one in --output_dir")
     args = p.parse_args()
 
     if args.init_model is not None and not os.path.isdir(args.init_model):
@@ -170,7 +172,12 @@ def main():
     trainer.create_model_card = lambda *args, **kwargs: None
     print("Checkpoint directory:", trainer.args.output_dir)
     save_run_info(args)
-    trainer.train()
+
+    resume = True if args.resume_from_checkpoint == "latest" else args.resume_from_checkpoint
+    if resume:
+        trainer.args.eval_on_start = False  # the step-0 eval already ran in the first job
+        print(f"Resuming from checkpoint: {args.resume_from_checkpoint}")
+    trainer.train(resume_from_checkpoint=resume)
 
 if __name__ == "__main__":
     main()
